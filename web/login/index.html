@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تسجيل الدخول</title>
+<!-- صفحة الدخول: جسيمات ترتفع عكس الجاذبية من بيانات خام وتتجمع في جدول ثم أعمدة ثم منحنى ثم دائرة.
+     تُرسل الاسم وكلمة المرور إلى app.py، والتحقق كله على السيرفر. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#eaf3ff;--mute:#9db4d6;--cy:#5fd7ff;--gold:#ffc46b;--blue:#2f7bff;--deep:#050b18;--bad:#ff8b9c}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(120% 90% at 26% 108%,#12408a 0,#0b2450 32%,#071329 62%,var(--deep) 100%);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,Tahoma,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+main{position:fixed;inset:0;display:grid;grid-template-columns:minmax(340px,38%) 1fr;pointer-events:none}
+.side{pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:34px;padding:32px clamp(28px,5vw,84px);overflow:auto}
+.brand{font-size:clamp(46px,5.4vw,84px);line-height:1.1;font-weight:700;margin:0;letter-spacing:-.01em}
+.sub{margin:6px 0 0;color:var(--mute);font-size:17px;line-height:1.7}
+form{display:grid;gap:18px;max-width:400px}
+label{display:grid;gap:7px;font-size:14px;font-weight:500;color:var(--mute)}
+.f{position:relative}
+input{width:100%;height:54px;padding:0 16px;border:0;border-bottom:2px solid rgba(157,180,214,.45);border-radius:10px 10px 0 0;background:rgba(9,26,56,.72);color:var(--ink);font:500 17px 'IBM Plex Sans Arabic',system-ui,sans-serif;outline:0;transition:border-color .2s,background .2s}
+input:focus{border-color:var(--cy);background:rgba(14,40,84,.9)}
+input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:inset 0 0 0 99px #0c2246}
+#pw{padding-left:80px}
+.eye{position:absolute;left:6px;top:9px;height:36px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--cy);font:500 13px 'IBM Plex Sans Arabic',system-ui,sans-serif;cursor:pointer}
+.eye:hover{background:rgba(95,215,255,.12)}
+.go{height:56px;margin-top:6px;border:0;border-radius:14px;background:var(--cy);color:#04142b;font:700 18px 'IBM Plex Sans Arabic',system-ui,sans-serif;cursor:pointer;position:relative;overflow:hidden;transition:background .2s,transform .1s}
+.go:hover{background:#8be4ff}.go:active{transform:translateY(1px)}
+.go:disabled{cursor:progress;background:#3a86a6;color:#dff6ff}
+.go i{position:absolute;inset:auto 0 0 0;height:4px;background:var(--gold);transform:scaleX(0);transform-origin:right}
+.go:disabled i{animation:load 1.3s ease-in-out infinite}
+@keyframes load{50%{transform:scaleX(1);transform-origin:right}51%{transform-origin:left}100%{transform:scaleX(0);transform-origin:left}}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.err{min-height:24px;margin:0;color:var(--bad);font-size:15px;font-weight:500}
+#cap{position:fixed;left:0;width:62%;text-align:center;color:var(--ink);font-size:18px;font-weight:500;transition:opacity .5s;pointer-events:none}
+@media(max-width:860px){
+ main{grid-template-columns:1fr;align-items:end}
+ .side{justify-content:flex-end;gap:20px;padding:0 22px 30px;height:100%}
+ .brand{font-size:44px}.sub{font-size:15px}form{max-width:none;gap:14px}
+ #cap{width:100%;font-size:15px}
+}
+@media(max-height:620px){.side{gap:16px}.brand{font-size:40px}form{gap:12px}input{height:46px}.eye{top:5px}.go{height:48px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="cap" aria-hidden="true"></div>
+<main><section class="side">
+ <header><h1 class="brand">إيجادة</h1><p class="sub">البنك الافتراضي للتحصيل: بياناتك من Odoo إلى تقارير ولوحات جاهزة.</p></header>
+ <form id="f" novalidate>
+  <label>اسم المستخدم<span class="f"><input id="un" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto"></span></label>
+  <label>كلمة المرور<span class="f"><input id="pw" name="password" type="password" autocomplete="current-password" dir="auto"><button type="button" class="eye" id="eye" aria-pressed="false">إظهار</button></span></label>
+  <button class="go" id="go"><span id="gt">دخول</span><i></i></button>
+  <p class="err" id="err" role="alert"></p>
+ </form>
+</section></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+/* ===== الاتصال بـ Streamlit ===== */
+const ST=window.parent!==window;let wait=null;
+const send=(type,data)=>{if(ST)window.parent.postMessage({isStreamlitMessage:true,type,...data},'*')};
+function busy(on){$('go').disabled=on;$('gt').textContent=on?'جارٍ التحقق…':'دخول'}
+$('eye').onclick=()=>{const s=$('pw').type==='password';$('pw').type=s?'text':'password';$('eye').textContent=s?'إخفاء':'إظهار';$('eye').setAttribute('aria-pressed',s);$('pw').focus()};
+$('f').onsubmit=e=>{e.preventDefault();if(wait)return;
+ if(!$('pw').value){$('err').textContent='اكتب كلمة المرور.';$('pw').focus();return}
+ $('err').textContent='';wait=Date.now()+'-'+Math.random().toString(36).slice(2,7);busy(true);scene.pull();
+ send('streamlit:setComponentValue',{value:{kind:'login',user:$('un').value,password:$('pw').value,nonce:wait},dataType:'json'})};
+addEventListener('message',ev=>{const d=ev.data;if(ev.source!==window.parent||!d||d.type!=='streamlit:render')return;
+ const a=(d.args&&d.args.data)||{};if(wait&&a.reply===wait){wait=null;busy(false);$('err').textContent=a.error||'';$('pw').value='';$('pw').focus();scene.drop()}});
+
+/* ===== المشهد ===== */
+const scene=(()=>{
+ const cv=$('c'),x=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const COL=['#5fd7ff','#2f7bff','#ffc46b','#eaf3ff'],TAU=Math.PI*2;
+ const STEPS=[['table','سحب البيانات من Odoo'],['bars','ترتيب التحصيل حسب المحصل'],['line','متابعة السداد يومًا بيوم'],['donut','توزيع حالات العملاء']];
+ let W,H,D,B,P=[],F=[],step=0,since=0,mode='run',modeT=0,mouse={x:-1e4,y:-1e4},last=0,narrow=false;
+ const rnd=(a,b)=>a+Math.random()*(b-a);
+ /* كل شكل يعيد [x,y,لون,عرض] داخل مربع 0..1 */
+ const SHAPE={
+  table(i,n){const R=9,C=[.05,.3,.5,.72],w=[.18,.13,.16,.23],r=i%R,c=(i/R|0)%4,head=r===0;return[C[c]+rnd(0,w[c]*(head?1:.55+((r*7+c*5)%9)/20)),(r+.5)/R+rnd(-.013,.013),head?2:c===3?0:c===0?3:1,5]},
+  bars(i,n){const V=[.34,.52,.44,.68,.6,.82,.96],k=V.length;let t=(i+.5)/n*V.reduce((a,b)=>a+b),b=0;while(t>V[b]){t-=V[b];b++}const s=1/k;return[b*s+s*.14+rnd(0,s*.72),1-rnd(0,V[b]),b===k-1?2:b%2?1:0,4]},
+  line(i,n){const u=rnd(0,1),y=.8-.62*u-.13*Math.sin(u*9.5)-.05*Math.sin(u*23);return i%5<3?[u,y+rnd(-.012,.012),0,6]:[u,y+Math.pow(Math.random(),1.7)*(1-y),i%5===3?1:3,2.4]},
+  donut(i,n){const S=[.42,.27,.19,.12],q=i/n;let s=0,a=0;while(q>=a+S[s]&&s<3){a+=S[s];s++}const g=.012,t=(a+g+(q-a)/S[s]*(S[s]-2*g))*TAU-Math.PI/2,r=rnd(.29,.47);return[.5+Math.cos(t)*r,.5+Math.sin(t)*r,s,4]}};
+ function size(){
+  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;narrow=W<=860;
+  const a=narrow?{w:Math.min(W*.8,360),h:Math.min(H*.27,250)}:{w:Math.min(W*.46,H*.95,720),h:Math.min(H*.58,500)};
+  B={x:(narrow?W/2:W*.31)-a.w/2,y:narrow?H*.055:H*.45-a.h/2,...a};
+  $('cap').style.top=B.y+B.h+(narrow?8:34)+'px';$('cap').style.display=narrow&&H<700?'none':'';
+  const n=narrow?750:Math.min(2100,Math.round(W*H/650));
+  while(P.length<n)P.push({x:rnd(0,W),y:H+rnd(0,H*.6),vx:0,vy:0,tx:0,ty:0,c:0,w:4,d:0,k:rnd(.7,1.3),f:rnd(0,TAU)});P.length=n;
+  F=Array.from({length:narrow?16:44},()=>num({y:rnd(0,H)}));aim(true)}
+ const num=o=>Object.assign(o,{x:rnd(0,narrow?W:W*.61),s:rnd(11,17),v:rnd(16,46),a:rnd(.12,.4),t:Math.random()<.5?Math.round(rnd(1e3,99e3)).toLocaleString('en'):String(Math.round(rnd(10,999)))});
+ function aim(now){const[s,cap]=STEPS[step],g=SHAPE[s],n=P.length,sq=Math.min(B.w,B.h),ox=s==='donut'?(B.w-sq)/2:0,w=s==='donut'?sq:B.w,h=s==='donut'?sq:B.h,oy=(B.h-h)/2;
+  P.forEach((p,i)=>{const q=g(i,n);p.tx=B.x+ox+q[0]*w;p.ty=B.y+oy+q[1]*h;p.nc=q[2];p.nw=q[3];p.d=now?0:rnd(0,.75)+(1-q[1])*.35});
+  since=0;const c=$('cap');c.style.opacity=0;setTimeout(()=>{c.textContent=cap;c.style.opacity=1},now?0:450)}
+ function tick(ms){const dt=Math.min((ms-last)/1000||.016,.04);last=ms;since+=dt;modeT+=dt;
+  if(mode==='run'&&since>5.2){step=(step+1)%STEPS.length;aim()}
+  if(mode==='drop'&&modeT>1.1){mode='run';step=0;aim()}
+  const go=$('go').getBoundingClientRect(),gx=go.left+go.width/2,gy=go.top+go.height/2,R=narrow?70:130;
+  for(const p of P){
+   if(mode==='pull'){const dx=gx-p.x,dy=gy-p.y,l=Math.hypot(dx,dy)||1,s=(900+modeT*2600)*p.k;p.vx+=(dx/l*s-dy/l*s*.45)*dt;p.vy+=(dy/l*s+dx/l*s*.45)*dt;p.vx*=.95;p.vy*=.95;
+    if(l<34){const a=rnd(0,TAU),r=rnd(.5,.9)*Math.max(W,H);p.x=B.x+B.w/2+Math.cos(a)*r;p.y=B.y+B.h/2+Math.sin(a)*r;p.vx=p.vy=0}}
+   else if(mode==='drop'){p.vy+=1500*p.k*dt;p.vx*=.99;if(p.y>H-4){p.y=H-4;p.vy*=-.32}}
+   else{
+    if(p.d>0){p.d-=dt;p.vy-=60*dt*p.k;p.vx+=Math.sin(ms/600+p.f)*26*dt}
+    else{p.c=p.nc;p.w+=(p.nw-p.w)*.08;const k=15*p.k;p.vx+=(p.tx-p.x)*k*dt;p.vy+=(p.ty-p.y)*k*dt}
+    p.vx+=Math.cos(ms/900+p.f)*9*dt;p.vy+=Math.sin(ms/1100+p.f)*9*dt;
+    const mx=p.x-mouse.x,my=p.y-mouse.y,m=Math.hypot(mx,my);if(m<R){const q=(1-m/R)*2100*dt/(m||1);p.vx+=(mx-my*.6)*q;p.vy+=(my+mx*.6)*q}
+    const fr=Math.exp(-5.2*dt);p.vx*=fr;p.vy*=fr}
+   p.x+=p.vx*dt;p.y+=p.vy*dt}
+  for(const f of F){f.y-=f.v*dt*(mode==='pull'?7:1);if(f.y<-20)num(Object.assign(f,{y:H+20}))}
+  draw();if(!document.hidden)requestAnimationFrame(tick);else idle=true}
+ function draw(){x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,W,H);
+  x.textAlign='center';for(const f of F){x.globalAlpha=narrow&&f.y>H*.4?0:f.a*Math.min(1,f.y/(H*(narrow?.2:.5))+.12);x.fillStyle='#9db4d6';x.font=`500 ${f.s}px 'IBM Plex Sans Arabic',system-ui,sans-serif`;x.fillText(f.t,f.x,f.y)}
+  x.globalAlpha=.92;x.lineCap='round';x.lineWidth=2.2;
+  for(let c=0;c<4;c++){x.strokeStyle=COL[c];x.beginPath();
+   for(const p of P){if(p.c!==c)continue;const v=Math.hypot(p.vx,p.vy);
+    if(v>45){const l=Math.min(v*.03,16)/v;x.moveTo(p.x,p.y);x.lineTo(p.x-p.vx*l,p.y-p.vy*l)}else{x.moveTo(p.x-p.w/2,p.y);x.lineTo(p.x+p.w/2,p.y)}}
+   x.stroke()}
+  x.globalAlpha=1}
+ let idle=false;
+ function rest(){step=1;aim(true);for(const p of P){p.x=p.tx;p.y=p.ty;p.c=p.nc;p.w=p.nw;p.vx=p.vy=0}draw()}
+ addEventListener('resize',()=>{size();if(still)rest()});
+ addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+ document.documentElement.addEventListener('pointerleave',()=>{mouse.x=mouse.y=-1e4});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&idle&&!still){idle=false;last=performance.now();requestAnimationFrame(tick)}});
+ size();if(still)rest();else requestAnimationFrame(tick);
+ return{pull(){mode='pull';modeT=0;$('cap').style.opacity=0},drop(){mode='drop';modeT=0;for(const p of P)p.vx=p.vx*.2+rnd(-90,90)},go(i){step=i;aim()}};
+})();
+send('streamlit:componentReady',{apiVersion:1});send('streamlit:setFrameHeight',{height:innerHeight||800});
+$('un').focus({preventScroll:true});
+</script>
+</body>
+</html>
