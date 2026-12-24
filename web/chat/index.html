@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شات الفريق</title>
+<!-- أيقونة عايمة تفتح شات جماعي. الرسائل غير المؤكدة تُعاد مع كل طلب حتى يؤكدها السيرفر، فلا تضيع رسالة. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#eaf3ff;--mute:#94aacb;--cy:#5fd7ff;--gold:#ffc46b;--line:rgba(130,200,255,.2)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:transparent;color:var(--ink);font:15px/1.6 'IBM Plex Sans Arabic',system-ui,Tahoma,sans-serif}
+button,textarea{font:inherit;color:inherit}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#fab{position:fixed;left:6px;bottom:6px;width:60px;height:60px;border:0;border-radius:20px 20px 20px 5px;background:var(--cy);color:#04142b;cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:background .2s}
+#fab:hover{background:#8be4ff}#fab svg{width:30px;height:30px}
+#n{position:absolute;top:-5px;right:-5px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#ff5d73;color:#fff;font-size:13px;font-weight:700;line-height:24px;text-align:center}
+#box{position:fixed;inset:0;display:none;flex-direction:column;background:#0a1a36;border:1px solid rgba(130,200,255,.35);border-radius:18px;overflow:hidden}
+.open #box{display:flex}.open #fab{display:none}
+header{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;background:#0f2850;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:17px;font-weight:700}
+#x{width:36px;height:36px;border:0;border-radius:10px;background:none;font-size:24px;line-height:1;cursor:pointer}#x:hover{background:rgba(255,255,255,.1)}
+.bar{padding:8px 16px;font-size:13px;line-height:1.6;background:rgba(255,196,107,.14);color:#ffdca3}.bar.bad{background:rgba(255,93,115,.18);color:#ffc9d0}.bar:empty{display:none}
+#log{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin;scrollbar-color:#2c4a78 transparent}
+#log>:first-child{margin-top:auto}
+.day{align-self:center;margin:12px 0 6px;padding:2px 12px;border-radius:10px;background:rgba(255,255,255,.07);color:var(--mute);font-size:12.5px}
+.m{max-width:84%;padding:7px 12px 5px;border-radius:14px 14px 14px 4px;background:#17325c;align-self:flex-end;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.m.me{align-self:flex-start;background:#0e5a80;border-radius:14px 14px 4px 14px}
+.m.wait{opacity:.6}.m.new{margin-top:8px}
+.m b{display:block;font-size:13px;font-weight:600}.m time{display:block;font-size:11.5px;color:#a9c0df;text-align:left;direction:ltr}
+.none{margin:auto;text-align:center;color:var(--mute);padding:20px}
+#old{align-self:center;border:1px solid var(--line);background:none;border-radius:10px;padding:5px 16px;font-size:13px;color:var(--cy);cursor:pointer}
+form{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line);background:#0c2143}
+textarea{flex:1;min-width:0;height:44px;max-height:120px;resize:none;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#071630}
+#go{height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--cy);color:#04142b;font-weight:700;cursor:pointer}#go:hover{background:#8be4ff}
+</style>
+</head>
+<body>
+<button id="fab" aria-label="افتح شات الفريق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9.2h8M8 12.4h5"/></svg><span id="n" hidden></span></button>
+<section id="box" aria-label="شات الفريق">
+ <header><h1>شات الفريق</h1><button id="x" aria-label="إغلاق الشات">×</button></header>
+ <div class="bar" id="note"></div><div class="bar bad" id="bad" role="alert"></div>
+ <div id="log" aria-live="polite"></div>
+ <form id="f"><textarea id="t" maxlength="1000" rows="1" placeholder="اكتب رسالة للفريق" aria-label="الرسالة"></textarea><button id="go">إرسال</button></form>
+</section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COL=['#7fe0ff','#ffc46b','#b9a5ff','#7ee8b5','#ff9fb2','#ffe08a','#8fb8ff'];
+let open=false,out=[],D={msgs:[],total:0,unread:0,me:''},limit=200,timer=null,key='',read=0;
+/* ----- مكان وحجم الإطار داخل الصفحة ----- */
+function place(){
+ try{const s=window.frameElement.style,w=parent.innerWidth,h=parent.innerHeight,set=(k,v)=>s.setProperty(k,v,'important');
+  set('width',open?Math.min(390,w-20)+'px':'74px');set('height',open?Math.min(600,h-24)+'px':'74px');set('min-height','0')}catch(e){}
+}
+/* ----- الاتصال ----- */
+const send=(type,data)=>parent.postMessage({isStreamlitMessage:true,type,...data},'*');
+function sync(){clearTimeout(timer);
+ send('streamlit:setComponentValue',{value:{open,limit,out,read,nonce:Date.now()+'-'+Math.random().toString(36).slice(2,7)},dataType:'json'});
+ timer=setTimeout(sync,document.hidden?30000:open?3000:10000)}
+addEventListener('message',ev=>{const d=ev.data;if(ev.source!==parent||!d||d.type!=='streamlit:render')return;
+ const a=(d.args&&d.args.data)||{};D={...D,...a};if(!a.msgs)D.msgs=D.msgs||[];
+ const ok=new Set(a.acked||[]);out=out.filter(m=>!ok.has(m.id));draw()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+/* ----- العرض ----- */
+const day=c=>new Date(c*1000).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'}),tm=c=>new Date(c*1000).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
+const color=u=>COL[[...u].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%COL.length];
+function draw(){
+ $('n').hidden=!D.unread;$('n').textContent=D.unread>99?'99+':D.unread;$('fab').setAttribute('aria-label','افتح شات الفريق'+(D.unread?`، ${D.unread} رسالة جديدة`:''));
+ $('note').textContent=D.note||'';$('bad').textContent=D.error||'';
+ if(!open)return;
+ const L=D.msgs,k=JSON.stringify([L.length,L.length&&L[L.length-1].i,L.length&&L[0].i,out.map(m=>m.id)]);
+ if(L.length&&L[L.length-1].i>read){read=L[L.length-1].i;setTimeout(sync,50)}
+ if(k===key)return;
+ const g=$('log'),end=g.scrollHeight-g.scrollTop-g.clientHeight<90,first=!key,from=g.scrollHeight-g.scrollTop,grew=g.dataset.f&&L.length&&+g.dataset.f>L[0].i;key=k;
+ let h=D.total>L.length&&L.length?'<button id="old">رسائل أقدم</button>':'',pd='',pu='';
+ for(const m of L){const d=day(m.c),me=m.u===D.me;if(d!==pd){h+=`<div class="day">${d}</div>`;pd=d;pu=''}
+  h+=`<div class="m ${me?'me':''} ${m.u!==pu?'new':''}">${!me&&m.u!==pu?`<b style="color:${color(m.u)}">${esc(m.n)}</b>`:''}${esc(m.t)}<time>${tm(m.c)}</time></div>`;pu=m.u}
+ for(const m of out)h+=`<div class="m me wait">${esc(m.text)}<time>جارٍ الإرسال</time></div>`;
+ g.innerHTML=h||'<div class="none">لا توجد رسائل بعد.<br>اكتب أول رسالة، وهتوصل لكل المستخدمين.</div>';g.dataset.f=L.length?L[0].i:'';
+ if(grew)g.scrollTop=g.scrollHeight-from;else if(end||first||out.length)g.scrollTop=g.scrollHeight;
+ if($('old'))$('old').onclick=()=>{limit+=200;sync()};
+}
+function toggle(v){open=v;document.body.classList.toggle('open',v);place();key='';sync();if(v){draw();$('t').focus()}else $('fab').focus()}
+$('fab').onclick=()=>toggle(true);$('x').onclick=()=>toggle(false);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&open)toggle(false)});
+$('f').onsubmit=e=>{e.preventDefault();const v=$('t').value.trim();if(!v)return;
+ out.push({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),text:v});$('t').value='';$('t').style.height='';draw();sync();$('t').focus()};
+$('t').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('f').requestSubmit()}};
+$('t').oninput=()=>{const t=$('t');t.style.height='44px';t.style.height=Math.min(t.scrollHeight+2,120)+'px'};
+try{parent.addEventListener('resize',place);addEventListener('pagehide',()=>parent.removeEventListener('resize',place))}catch(e){}
+place();send('streamlit:componentReady',{apiVersion:1});send('streamlit:setFrameHeight',{height:74});timer=setTimeout(sync,3000);
+</script>
+</body>
+</html>
